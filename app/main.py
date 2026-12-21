@@ -3,7 +3,6 @@ from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 
 from fastapi import Body, FastAPI, HTTPException
-from pydantic import Field
 
 from app.database import get_client, init_db
 from app.schemas import EventCreate
