@@ -49,7 +49,7 @@ def track_event(event: EventIn):
 def analytics_summary():
     try:
         result = get_client().query(
-            "SELECT count() AS total_events, uniqExact(user_id) AS unique_users FROM events"
+            "SELECT count() AS total_events, uniqExactIf(user_id, user_id != '') AS unique_users FROM events"
         )
     except Exception as exc:
         raise HTTPException(status_code=503, detail="Could not query analytics") from exc
