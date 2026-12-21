@@ -2,7 +2,7 @@
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 
-from fastapi import FastAPI, HTTPException
+from fastapi import Body, FastAPI, HTTPException
 from pydantic import Field
 
 from app.database import get_client, init_db
@@ -55,7 +55,7 @@ def track_event(event: EventCreate):
 
 
 @app.post("/events/batch", status_code=201)
-def track_events(events: list[EventCreate] = Field(min_length=1, max_length=500)):
+def track_events(events: list[EventCreate] = Body(..., min_length=1, max_length=500)):
     try:
         _insert_events(events)
     except Exception as exc:
