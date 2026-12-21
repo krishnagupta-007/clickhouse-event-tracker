@@ -1,10 +1,12 @@
+"""FastAPI endpoints for collecting and querying product events."""
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 
 from fastapi import FastAPI, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import Field
 
 from app.database import get_client, init_db
+from app.schemas import EventCreate
 
 
 @asynccontextmanager
@@ -15,34 +17,50 @@ async def lifespan(_app: FastAPI):
 
 app = FastAPI(
     title="ClickHouse Event Tracker",
-    description="A tiny API for collecting events and querying analytics.",
-    version="1.0.0",
+    description="A small API for collecting events and querying analytics.",
+    version="1.1.0",
     lifespan=lifespan,
 )
 
 
-class EventIn(BaseModel):
-    event_type: str = Field(min_length=1, max_length=100)
-    page: str = Field(min_length=1, max_length=500)
-    user_id: str = Field(default="", max_length=100)
+def _insert_events(events: list[EventCreate]) -> None:
+    rows = [
+        [datetime.now(timezone.utc), event.event_type, event.page, event.user_id]
+        for event in events
+    ]
+    get_client().insert(
+        "events",
+        rows,
+        column_names=["event_time", "event_type", "page", "user_id"],
+    )
 
 
 @app.get("/health")
 def health():
-    return {"status": "ok"}
+    try:
+        if not get_client().ping():
+            raise RuntimeError("ClickHouse ping failed")
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail="ClickHouse unavailable") from exc
+    return {"status": "ok", "database": "reachable"}
 
 
 @app.post("/events", status_code=201)
-def track_event(event: EventIn):
+def track_event(event: EventCreate):
     try:
-        get_client().insert(
-            "events",
-            [[datetime.now(timezone.utc), event.event_type, event.page, event.user_id]],
-            column_names=["event_time", "event_type", "page", "user_id"],
-        )
+        _insert_events([event])
     except Exception as exc:
         raise HTTPException(status_code=503, detail="Could not save event") from exc
-    return {"message": "Event recorded"}
+    return {"message": "Event recorded", "accepted": 1}
+
+
+@app.post("/events/batch", status_code=201)
+def track_events(events: list[EventCreate] = Field(min_length=1, max_length=500)):
+    try:
+        _insert_events(events)
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail="Could not save events") from exc
+    return {"message": "Events recorded", "accepted": len(events)}
 
 
 @app.get("/analytics/summary")

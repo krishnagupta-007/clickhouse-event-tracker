@@ -1,12 +1,12 @@
+"""ClickHouse connection and schema initialization."""
 import os
-
 import clickhouse_connect
 
 _client = None
 
 
 def get_client():
-    """Return a reusable ClickHouse client."""
+    """Return a lazily initialized reusable ClickHouse client."""
     global _client
     if _client is None:
         _client = clickhouse_connect.get_client(
@@ -29,6 +29,6 @@ def init_db():
             user_id String
         )
         ENGINE = MergeTree
-        ORDER BY (event_time, event_type)
+        ORDER BY (event_type, event_time)
         """
     )
